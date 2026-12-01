@@ -84,7 +84,7 @@ export function TeamPicker({
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={member.githubAvatarUrl}
-                            className="avatar avatar-small"
+                            className="avatar avatar-small circle"
                             height={30}
                             width={30}
                             alt={`@${member.githubLogin}`}
