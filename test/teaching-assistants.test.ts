@@ -529,7 +529,7 @@ describe('addTeachingAssistant', () => {
     expect(await db.select().from(teachingAssistants)).toHaveLength(0)
   })
 
-  it('refuses an account that is already a TA or a teacher of the classroom', async () => {
+  it('refuses an account that is already a TA of the classroom', async () => {
     const org = await classroom('sd-2026-1', profe)
     await assistant(org, ta, profe)
 
@@ -538,12 +538,40 @@ describe('addTeachingAssistant', () => {
       success: false,
       error: '@ayudante ya es ayudante de este classroom.',
     })
+  })
+
+  it('adds a teacher of the classroom, so they can be allocated teams', async () => {
+    const org = await classroom('sd-2026-1', profe)
+    const set = await grouping(org, 'equipos')
+    await groupAssignment(org, set, profe, 'tp1')
+    const los = await team(set, org, 'los-raft')
 
     findGitHubUserByLogin.mockResolvedValue(githubAccount(profe.user.uid, 'profe'))
     expect(await addTeachingAssistant(profe, 'sd-2026-1', 'profe')).toEqual({
-      success: false,
-      error: '@profe ya es profesor de este classroom.',
+      success: true,
+      login: 'profe',
     })
+
+    const listed = await listAllocations(profe, 'sd-2026-1', 'tp1', 'group')
+    const [self] = listed!.assistants
+    expect(self).toMatchObject({ githubLogin: 'profe' })
+    expect(
+      await setAllocation(profe, 'sd-2026-1', 'tp1', 'group', {
+        teachingAssistantId: self.id,
+        targetIds: [los],
+        allocate: true,
+      }),
+    ).toEqual({ success: true })
+    const after = await listAllocations(profe, 'sd-2026-1', 'tp1', 'group')
+    expect(Object.fromEntries(after!.byTarget)).toEqual({ [los]: [self.id] })
+
+    const staff = await listClassroomStaff(profe, 'sd-2026-1')
+    expect(staff?.assistants).toEqual([
+      expect.objectContaining({ githubLogin: 'profe', alsoTeacher: true }),
+    ])
+    // Still a teacher, on both lists but one person
+    expect(await findClassroomRole(profe, 'sd-2026-1')).toMatchObject({ role: 'teacher' })
+    expect(await classroomCounters(profe, 'sd-2026-1')).toMatchObject({ staff: 1 })
   })
 
   it('refuses a student of the classroom, however they are one', async () => {
@@ -806,12 +834,13 @@ describe('the fixes of the review of the Docentes tab', () => {
   })
 
   it('leaves no users row behind when the add is refused', async () => {
-    await classroom('sd-2026-1', profe)
+    const org = await classroom('sd-2026-1', profe)
+    await assistant(org, ta, profe)
     const before = await db.select().from(users)
-    // A real account that is a teacher: refused before anything is written
-    findGitHubUserByLogin.mockResolvedValue(githubAccount(profe.user.uid, 'profe-renombrado'))
+    // A real account that is already a TA: refused before anything is written
+    findGitHubUserByLogin.mockResolvedValue(githubAccount(ta.user.uid, 'ayudante-renombrado'))
 
-    expect(await addTeachingAssistant(profe, 'sd-2026-1', 'profe-renombrado')).toMatchObject({
+    expect(await addTeachingAssistant(profe, 'sd-2026-1', 'ayudante-renombrado')).toMatchObject({
       success: false,
     })
     expect(await db.select().from(users)).toEqual(before)
@@ -1101,7 +1130,8 @@ describe('suggestTeachingAssistants', () => {
     const result = await suggestTeachingAssistants(profe, 'sd-2026-1', 'xx')
 
     expect(result?.suggestions.map(({ login, refusal }) => [login, refusal])).toEqual([
-      ['profe', '@profe ya es profesor de este classroom.'],
+      // A teacher may also be a TA
+      ['profe', null],
       ['ayudante', '@ayudante ya es ayudante de este classroom.'],
       ['alumno', '@alumno es alumno de este classroom: no puede ser ayudante.'],
       ['nuevo', null],

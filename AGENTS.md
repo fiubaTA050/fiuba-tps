@@ -279,7 +279,10 @@ reference code without mental translation. The confusing one:
   it, published entrega or not. They do not justify, extend, publish, link accounts, edit,
   export or see the roster, and never through an API key. Every reader they
   reach opts in with `{ allowAssistant: true }`; everything else stays
-  teacher-only without knowing TAs exist. See `docs/teaching-assistants.md`.
+  teacher-only without knowing TAs exist. A teacher may also be loaded as a
+  TA, only so the allocation menu offers them teams: the teacher role wins,
+  so they keep reading everything and get no collaborator access. See
+  `docs/teaching-assistants.md`.
   On GitHub a TA reads their teams' repositories as an outside collaborator
   with `pull`, granted when they open the group dashboard — the accept needs
   their token — and revoked when a teacher deallocates or removes them
