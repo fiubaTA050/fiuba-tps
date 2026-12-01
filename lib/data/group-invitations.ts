@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, exists, isNotNull, isNull, not, or, sql } from 'drizzle-orm'
 import type { Session } from 'next-auth'
 
 import {
@@ -11,6 +11,7 @@ import {
   groups,
   groupsUsers,
   organizations,
+  organizationsUsers,
   rosterEntries,
   rosters,
   teachingAssistantAllocations,
@@ -18,6 +19,7 @@ import {
   users,
   type InviteStatusValue,
 } from '@/db/schema'
+import { isStudentOf } from '@/lib/data/classroom-students'
 import { teamsOf, validateTeamTitle, type Team } from '@/lib/data/groups'
 import {
   disabledState,
@@ -215,6 +217,11 @@ export type TeamAssistant = { githubLogin: string; githubAvatarUrl: string | nul
  *
  * Login and avatar as last seen in `users`, as the teacher's "Docentes" tab
  * reads them, so the setup page spends no GitHub call per TA.
+ *
+ * A TA who became a student of the classroom has lost the role
+ * (`findClassroomRole`) but keeps their allocations, so they are left out
+ * here. A teacher loaded as a TA stays: the teacher role wins over being a
+ * student, as it does there, and the team is theirs to correct.
  */
 export async function listTeamAssistants(session: Session, key: string): Promise<TeamAssistant[]> {
   const row = await findGroupInvitationRow(session, key)
@@ -235,6 +242,20 @@ export async function listTeamAssistants(session: Session, key: string): Promise
         // Nothing to name without one; every TA is added by login, so only a
         // row edited by hand lacks it
         isNotNull(users.githubLogin),
+        or(
+          exists(
+            db
+              .select({ one: organizationsUsers.userId })
+              .from(organizationsUsers)
+              .where(
+                and(
+                  eq(organizationsUsers.organizationId, row.classroomId),
+                  eq(organizationsUsers.userId, teachingAssistants.userId),
+                ),
+              ),
+          ),
+          not(isStudentOf(row.classroomId, teachingAssistants.userId)),
+        ),
       ),
     )
     .orderBy(asc(users.githubLogin))

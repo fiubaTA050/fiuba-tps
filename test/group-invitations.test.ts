@@ -489,14 +489,17 @@ describe('the roster, shared with the individual flow', () => {
 
 /** Not in the original: there a TA is an org owner, allocated to nothing */
 describe('listTeamAssistants', () => {
-  /** A TA of the fixture's classroom, allocated to `groupId` in its assignment */
+  /**
+   * A TA of the fixture's classroom, allocated to `groupId` in its assignment:
+   * a new account for a login, or an existing one
+   */
   async function allocate(
     fixture: Fixture,
     groupId: number,
-    login: string,
+    who: string | Session,
     assignmentId = fixture.assignmentId,
   ) {
-    const account = await student(login)
+    const account = typeof who === 'string' ? await student(who) : who
     const [assistant] = await db
       .insert(teachingAssistants)
       .values({
@@ -564,6 +567,55 @@ describe('listTeamAssistants', () => {
 
     await allocate(fixture, otherTeam, 'ajeno')
     await allocate(fixture, teamId, 'de-otro-tp', other.id)
+
+    expect(await listTeamAssistants(session, fixture.key)).toEqual([])
+  })
+
+  // findClassroomRole takes the role from a TA who became a student; the
+  // allocation outlives it, so the team must not be told they still have one
+  it('leaves out a TA who became a student of the classroom', async () => {
+    const fixture = await groupAssignment()
+    const session = await student()
+    await acceptGroupInvitation(session, fixture.key, { title: 'Los replicados' })
+    const teamId = await teamIdOf(session, fixture.key)
+
+    const assistant = await student('ayudante')
+    await allocate(fixture, teamId, assistant)
+    expect(await listTeamAssistants(session, fixture.key)).toHaveLength(1)
+
+    await acceptGroupInvitation(assistant, fixture.key, { title: 'Otro equipo' })
+
+    expect(await listTeamAssistants(session, fixture.key)).toEqual([])
+  })
+
+  // The teacher role wins, as in findClassroomRole: loaded as a TA to be
+  // offered teams (#11), a teacher is shown even when also on a team
+  it('shows a teacher loaded as a TA, even one who is on a team', async () => {
+    const fixture = await groupAssignment()
+    const session = await student()
+    await acceptGroupInvitation(session, fixture.key, { title: 'Los replicados' })
+    const teamId = await teamIdOf(session, fixture.key)
+
+    await allocate(fixture, teamId, fixture.teacher)
+    await acceptGroupInvitation(fixture.teacher, fixture.key, { title: 'Equipo de prueba' })
+
+    expect(await listTeamAssistants(session, fixture.key)).toEqual([
+      { githubLogin: fixture.teacher.user.githubLogin, githubAvatarUrl: 'https://avatar' },
+    ])
+  })
+
+  it('leaves out a TA with no login to show', async () => {
+    const fixture = await groupAssignment()
+    const session = await student()
+    await acceptGroupInvitation(session, fixture.key, { title: 'Los replicados' })
+    const teamId = await teamIdOf(session, fixture.key)
+
+    const assistant = await student('sin-login')
+    await allocate(fixture, teamId, assistant)
+    await db
+      .update(users)
+      .set({ githubLogin: null })
+      .where(eq(users.id, Number(assistant.user.id)))
 
     expect(await listTeamAssistants(session, fixture.key)).toEqual([])
   })
