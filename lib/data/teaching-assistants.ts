@@ -61,9 +61,11 @@ export type TeachingAssistantItem = StaffMember & {
   /** `teaching_assistants.id`, what "Sacar" posts */
   id: number
   /**
-   * Also a teacher of this classroom: a TA later made an owner of the org,
-   * linked as a teacher by the classroom index. The teacher role wins
-   * (`findClassroomRole`), and this row only matters if they stop being one.
+   * Also a teacher of this classroom: a teacher loaded as a TA to be
+   * allocated teams, or a TA later made an owner of the org and linked as a
+   * teacher by the classroom index. The teacher role wins
+   * (`findClassroomRole`): this row only places them in the allocation menu,
+   * and narrows what they read only if they stop being a teacher.
    */
   alsoTeacher: boolean
 }
@@ -412,6 +414,10 @@ function searchErrorMessage(error: unknown): string {
  * student cannot: the role would let them read their classmates' entregas —
  * `isStudentOf` says what a student is, and `findClassroomRole` applies the
  * same rule to a TA who becomes one later.
+ *
+ * A teacher can, only so the allocation menu offers them teams: the teacher
+ * role wins in `findClassroomRole`, so the TA row narrows nothing and grants
+ * no repository access while they are one.
  */
 async function staffRefusal(
   organizationId: number,
@@ -429,19 +435,6 @@ async function staffRefusal(
 /** What `staffRefusal` checks, as columns over an id or a `users.id` column */
 function refusalFlags(organizationId: number, userId: number | SQLWrapper) {
   return {
-    teacher: asFlag(
-      exists(
-        db
-          .select({ one: organizationsUsers.userId })
-          .from(organizationsUsers)
-          .where(
-            and(
-              eq(organizationsUsers.organizationId, organizationId),
-              eq(organizationsUsers.userId, userId),
-            ),
-          ),
-      ),
-    ),
     assistant: asFlag(
       exists(
         db
@@ -460,10 +453,9 @@ function refusalFlags(organizationId: number, userId: number | SQLWrapper) {
 }
 
 function refusalMessage(
-  flags: { teacher: boolean; assistant: boolean; student: boolean },
+  flags: { assistant: boolean; student: boolean },
   login: string,
 ): string | null {
-  if (flags.teacher) return `@${login} ya es profesor de este classroom.`
   if (flags.assistant) return `@${login} ya es ayudante de este classroom.`
   if (flags.student) return `@${login} es alumno de este classroom: no puede ser ayudante.`
   return null

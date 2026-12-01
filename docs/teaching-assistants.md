@@ -54,6 +54,15 @@ organización.
   la app los muestra sin botón para sacarlos.
 - **TA = rol propio de la app.** No es owner ni miembro de la organización.
   Si un TA pasa a ser owner, se convierte en profesor.
+- **Un profesor también puede cargarse como TA**, solo para que el menú
+  "Corrige:" del dashboard le ofrezca equipos y se los pueda asignar. Las
+  asignaciones apuntan a `teaching_assistants`, así que esto evita una
+  migración. Queda en las dos tablas y el profesor gana en
+  `findClassroomRole`: sigue viendo todo, nada lo filtra a sus asignaciones y
+  `syncAssistantRepoAccess` no le da acceso como colaborador, porque como
+  owner ya lee todos los repos. Si deja de ser owner, queda como un TA más,
+  filtrado a lo que tiene asignado. La pestaña "Docentes" lo marca "También
+  es profesor", y el contador no lo cuenta dos veces.
 - **Carga por cuenta de GitHub, sin link.** El profesor escribe el login. La
   app lo resuelve a su id numérico y guarda el id (DA-2). No hay link de
   invitación: nadie se convierte en TA por tener una URL.
@@ -172,7 +181,8 @@ solo para profesores **sin tocarlo**. A los TAs se les abren, una por una,
 - **Cómo se resuelve el rol.** Un helper nuevo, `findClassroomRole(session,
   slug)`, devuelve `{ role: 'teacher' | 'assistant', classroom }` o `null`.
   Primero mira `organizations_users`, porque el profesor gana: si alguien
-  quedó en las dos tablas, es profesor. Las funciones de la tabla lo usan; las
+  está en las dos tablas (un TA ascendido a owner, o un profesor cargado como
+  TA para asignarle equipos), es profesor. Las funciones de la tabla lo usan; las
   demás siguen con `findTeachingClassroom` tal cual.
 - **Un ayudante que se vuelve alumno pierde el rol.** Cargar a un alumno como
   ayudante se rechaza, pero nada en los flujos del alumno (aceptar un TP,
@@ -217,7 +227,6 @@ pestaña.
   casos:
   - la cuenta no existe;
   - ya es ayudante de este classroom;
-  - ya es profesor de este classroom;
   - es alumno de este classroom (`isStudentOf`, ver arriba).
 
 El contador del tab suma profesores y ayudantes, como "TAs and Admins 1".

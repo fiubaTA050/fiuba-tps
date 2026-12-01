@@ -253,6 +253,18 @@ describe('syncAssistantRepoAccess', () => {
     expect(await accessRows()).toEqual([])
   })
 
+  it('grants nothing to a teacher who is also a TA with an allocated team', async () => {
+    const w = await world()
+    // The TA of `world` is made a teacher too: the teacher role wins, and an
+    // owner of the org already reads every repository
+    await db.insert(organizationsUsers).values({ organizationId: w.orgId, userId: idOf(w.ta) })
+
+    await syncAssistantRepoAccess(w.ta, SLUG, 'tp1')
+
+    expect(addCollaborator).not.toHaveBeenCalled()
+    expect(await accessRows()).toEqual([])
+  })
+
   it('grants nothing on an archived classroom', async () => {
     const w = await world()
     await db
