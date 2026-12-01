@@ -96,8 +96,15 @@ organización.
     que volver a mostrarlo es pasarle `listAllocations(…, 'individual')` en
     su `page.tsx`. Mientras tanto, un ayudante no ve filas en un TP
     individual.
-- **El alumno no ve a su TA.** La devolución sigue firmada por la cátedra.
-  Puede agregarse más adelante.
+- **El alumno ve a su TA, pero la devolución sigue firmada por la cátedra.**
+  Decidido 2026-11-30: en la pantalla del TP grupal
+  (`group-assignment-invitations/[key]/setup`), debajo del equipo, una línea
+  "Ayudante del equipo: @login" con los TAs asignados a ese equipo en ese TP
+  (`listTeamAssistants` en `lib/data/group-invitations.ts`). Sin asignación no
+  se muestra nada. Login y avatar salen de `users`, como en la pestaña
+  Docentes, así que no cuesta llamadas a GitHub. La asignación puede cambiar en
+  cualquier momento y el alumno lo ve sin aviso. El TP individual no la
+  muestra, igual que no muestra los controles de asignación.
 
 ## Modelo de datos
 

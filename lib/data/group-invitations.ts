@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { Session } from 'next-auth'
 
 import {
@@ -13,6 +13,9 @@ import {
   organizations,
   rosterEntries,
   rosters,
+  teachingAssistantAllocations,
+  teachingAssistants,
+  users,
   type InviteStatusValue,
 } from '@/db/schema'
 import { teamsOf, validateTeamTitle, type Team } from '@/lib/data/groups'
@@ -112,6 +115,7 @@ async function findGroupInvitationRow(session: Session, key: string) {
   const [row] = await db
     .select({
       id: groupAssignmentInvitations.id,
+      groupAssignmentId: groupAssignments.id,
       assignmentTitle: groupAssignments.title,
       assignmentSlug: groupAssignments.slug,
       invitationsEnabled: groupAssignments.invitationsEnabled,
@@ -199,6 +203,45 @@ function toStudentInvitation(
         ? null
         : { id: row.teamId, title: row.teamTitle, slug: row.teamSlug },
   }
+}
+
+/** A TA as the student sees them: the account, nothing about the allocation */
+export type TeamAssistant = { githubLogin: string; githubAvatarUrl: string | null }
+
+/**
+ * The TAs allocated to the caller's team in this assignment. Not in the
+ * original, where a TA is an org owner with no allocation to show; see
+ * "El alumno ve a su TA" in docs/teaching-assistants.md.
+ *
+ * Login and avatar as last seen in `users`, as the teacher's "Docentes" tab
+ * reads them, so the setup page spends no GitHub call per TA.
+ */
+export async function listTeamAssistants(session: Session, key: string): Promise<TeamAssistant[]> {
+  const row = await findGroupInvitationRow(session, key)
+  if (!row?.teamId) return []
+
+  const rows = await db
+    .select({ githubLogin: users.githubLogin, githubAvatarUrl: users.githubAvatarUrl })
+    .from(teachingAssistantAllocations)
+    .innerJoin(
+      teachingAssistants,
+      eq(teachingAssistants.id, teachingAssistantAllocations.teachingAssistantId),
+    )
+    .innerJoin(users, eq(users.id, teachingAssistants.userId))
+    .where(
+      and(
+        eq(teachingAssistantAllocations.groupAssignmentId, row.groupAssignmentId),
+        eq(teachingAssistantAllocations.groupId, row.teamId),
+        // Nothing to name without one; every TA is added by login, so only a
+        // row edited by hand lacks it
+        isNotNull(users.githubLogin),
+      ),
+    )
+    .orderBy(asc(users.githubLogin))
+
+  return rows.flatMap(({ githubLogin, githubAvatarUrl }) =>
+    githubLogin === null ? [] : [{ githubLogin, githubAvatarUrl }],
+  )
 }
 
 /** The `@groups` of GroupAssignmentInvitationsController#show, with the two limits applied */
