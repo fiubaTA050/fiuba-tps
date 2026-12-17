@@ -460,6 +460,11 @@ acepta links: un permalink a `blob/<sha>/archivo#L88-L102` se puede clickear.
 
 ## Export de notas
 
+La referencia de estas rutas para scripts (statuses, esquemas JSON y columnas
+del CSV) está en `docs/openapi.json`, con la del worker de corrección; los
+tests la contrastan contra las respuestas reales. Esta sección explica qué
+significa cada dato.
+
 `/classrooms/<slug>/assignments/<a>/grades.csv` y
 `/classrooms/<slug>/group-assignments/<a>/grades.csv`, con el botón
 "Descargar notas" en el dashboard. Sirven para armar la planilla de la cátedra;

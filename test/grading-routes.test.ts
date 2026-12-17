@@ -14,6 +14,7 @@ import {
 } from '@/db/schema'
 
 import { createTestDatabase } from './helpers/db'
+import { checkedRoute } from './helpers/openapi'
 
 /**
  * The two grading endpoints end to end (route → lib/data/grading.ts → a real
@@ -44,8 +45,17 @@ vi.mock('@/lib/github/repositories', () => ({
   }),
 }))
 
-const { POST: leaseRoute } = await import('@/app/api/grading/lease/route')
-const { POST: resultRoute } = await import('@/app/api/grading/lease/[id]/result/route')
+// Every response these tests get is also checked against docs/openapi.json
+const leaseRoute = checkedRoute(
+  '/api/grading/lease',
+  'post',
+  (await import('@/app/api/grading/lease/route')).POST,
+)
+const resultRoute = checkedRoute(
+  '/api/grading/lease/{id}/result',
+  'post',
+  (await import('@/app/api/grading/lease/[id]/result/route')).POST,
+)
 
 let nextId = 1000
 
