@@ -59,6 +59,7 @@ vi.mock('@/lib/github/repositories', async (importOriginal) => ({
 }))
 
 const { listAssignmentGrades } = await import('@/lib/data/grades')
+const { GET: classroomsRoute } = await import('@/app/api/classrooms/route')
 const { GET: assignmentsRoute } = await import('@/app/api/classrooms/[slug]/assignments/route')
 const { GET: gradesRoute } = await import(
   '@/app/classrooms/[slug]/assignments/[assignmentSlug]/grades.csv/route'
@@ -447,5 +448,97 @@ describe('GET /api/classrooms/:slug/assignments', () => {
   it('refuses a key without the grades scope', async () => {
     const f = await fixture()
     expect((await get(await apiKey(Number(f.profe.user.id), ['grading']))).status).toBe(401)
+  })
+})
+
+describe('GET /api/classrooms', () => {
+  async function apiKey(userId: number, scopes: string[]): Promise<string> {
+    const raw = `raw-${nextId++}`
+    await db.insert(apiKeys).values({
+      userId,
+      label: 'planilla',
+      keyHash: createHash('sha256').update(raw).digest('hex'),
+      scopes,
+    })
+    return raw
+  }
+
+  function get(key?: string): Promise<Response> {
+    return classroomsRoute(
+      new Request('https://example.com/api/classrooms', {
+        headers: key ? { authorization: `Bearer ${key}` } : {},
+      }),
+    )
+  }
+
+  it("lists the key owner's classrooms, newest first, with their assignment listing", async () => {
+    const f = await fixture()
+    const profeId = Number(f.profe.user.id)
+    const [nuevo] = await db
+      .insert(organizations)
+      .values({
+        githubId: 77,
+        installationId: 77,
+        title: '2027a',
+        slug: '2027a',
+        archivedAt: new Date(),
+        createdAt: new Date('2099-01-01T00:00:00Z'),
+      })
+      .returning({ id: organizations.id })
+    await db.insert(organizationsUsers).values({ organizationId: nuevo.id, userId: profeId })
+    // Deleted, and someone else's: neither is listed
+    const [borrado] = await db
+      .insert(organizations)
+      .values({ githubId: 77, installationId: 77, title: 'viejo', slug: 'viejo', deletedAt: new Date() })
+      .returning({ id: organizations.id })
+    await db.insert(organizationsUsers).values({ organizationId: borrado.id, userId: profeId })
+    const otro = await user('otro')
+    const [ajeno] = await db
+      .insert(organizations)
+      .values({ githubId: 78, installationId: 78, title: 'ajeno', slug: 'ajeno' })
+      .returning({ id: organizations.id })
+    await db.insert(organizationsUsers).values({ organizationId: ajeno.id, userId: Number(otro.user.id) })
+
+    const response = await get(await apiKey(profeId, ['grades']))
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      classrooms: [
+        {
+          slug: '2027a',
+          title: '2027a',
+          archived: true,
+          created_at: '2098-12-31T21:00:00-03:00',
+          assignments: 'https://example.com/api/classrooms/2027a/assignments',
+        },
+        {
+          slug: '2026b',
+          title: '2026b',
+          archived: false,
+          created_at: expect.stringMatching(/-03:00$/),
+          assignments: 'https://example.com/api/classrooms/2026b/assignments',
+        },
+      ],
+    })
+  })
+
+  it('is an empty list for a key whose owner teaches nothing', async () => {
+    await fixture()
+    const otro = await user('otro')
+    const response = await get(await apiKey(Number(otro.user.id), ['grades']))
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ classrooms: [] })
+  })
+
+  it('refuses a key without the grades scope', async () => {
+    const f = await fixture()
+    expect((await get(await apiKey(Number(f.profe.user.id), ['grading']))).status).toBe(401)
+  })
+
+  it('serves a teacher signed in through the browser', async () => {
+    const f = await fixture()
+    browserSession = f.profe
+    const response = await get()
+    expect(response.status).toBe(200)
+    expect((await response.json()).classrooms).toHaveLength(1)
   })
 })

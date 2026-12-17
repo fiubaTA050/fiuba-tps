@@ -6,7 +6,7 @@ import { authenticateRequest } from '@/lib/api-key-request'
 import type { AssignmentKind } from '@/lib/assignment-paths'
 import { gradesCsv, groupGradeStudents, individualGradeStudents } from '@/lib/csv'
 import { sessionForApiKey } from '@/lib/data/api-keys'
-import { listAssignmentGrades, listCourseAssignments } from '@/lib/data/grades'
+import { listAssignmentGrades, listCourseAssignments, listTeachingClassrooms } from '@/lib/data/grades'
 import { listGroupAssignmentAcceptances } from '@/lib/data/groups'
 import { listAssignmentAcceptances } from '@/lib/data/invitations'
 import { currentInstallationId, findClassroomInstallation } from '@/lib/data/organizations'
@@ -138,6 +138,32 @@ export async function courseAssignmentsExport(request: Request, slug: string): P
           autograder_id: checkpoint.autograderId,
           results_published_at: date(checkpoint.resultsPublishedAt),
         })),
+      })),
+    },
+    { headers: { 'Cache-Control': 'private, no-store' } },
+  )
+}
+
+/**
+ * The classrooms the caller teaches, as JSON, each with the URL of its
+ * assignment listing — the first request of a script that knows nothing yet.
+ * Same callers as the rest of this module.
+ */
+export async function teachingClassroomsExport(request: Request): Promise<Response> {
+  const caller = await requestSession(request)
+  if (caller instanceof Response) return caller
+
+  const classrooms = await listTeachingClassrooms(caller.session)
+  const origin = new URL(request.url).origin
+
+  return NextResponse.json(
+    {
+      classrooms: classrooms.map((classroom) => ({
+        slug: classroom.slug,
+        title: classroom.title,
+        archived: classroom.archived,
+        created_at: toArgentinaIso(classroom.createdAt),
+        assignments: `${origin}/api/classrooms/${classroom.slug}/assignments`,
       })),
     },
     { headers: { 'Cache-Control': 'private, no-store' } },

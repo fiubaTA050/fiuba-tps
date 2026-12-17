@@ -391,3 +391,37 @@ export async function listCourseAssignments(
     ].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
   }
 }
+
+export type TeachingClassroomListItem = {
+  slug: string
+  title: string
+  archived: boolean
+  createdAt: Date
+}
+
+/**
+ * The classrooms the caller teaches, newest first — where a script starts
+ * when it does not know a classroom's slug. Teacher-only like the rest of
+ * this module: a TA's classrooms are not listed, as a key never carries that
+ * role.
+ */
+export async function listTeachingClassrooms(session: Session): Promise<TeachingClassroomListItem[]> {
+  const rows = await db
+    .select({
+      slug: organizations.slug,
+      title: organizations.title,
+      archivedAt: organizations.archivedAt,
+      createdAt: organizations.createdAt,
+    })
+    .from(organizations)
+    .innerJoin(organizationsUsers, eq(organizationsUsers.organizationId, organizations.id))
+    .where(
+      and(
+        eq(organizationsUsers.userId, Number(session.user.id)),
+        isNull(organizations.deletedAt),
+      ),
+    )
+    .orderBy(desc(organizations.createdAt), desc(organizations.id))
+
+  return rows.map(({ archivedAt, ...row }) => ({ ...row, archived: archivedAt !== null }))
+}
