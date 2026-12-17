@@ -477,7 +477,7 @@ entero.
 | `checkpoint` | el título de la entrega, vacío en la entrega sin nombre |
 | `deadline_at`, `closed_at` | la deadline, y el cierre a mano del docente |
 | `submitted_at`, `sha` | la entrega vigente: la última confirmada |
-| `days_late` | `submitted_at − deadline_at` en días, con dos decimales; 0 si llegó a término o no hay deadline. **Se mide contra la deadline, nunca contra `closed_at`** |
+| `days_late` | `submitted_at − deadline_at` en días, **sin redondear** (hasta diez decimales); 0 si llegó a término o no hay deadline. Toda entrega "Tarde" da más de 0. Cómo redondearlo es parte de la política de tardanza y lo decide la planilla. **Se mide contra la deadline, nunca contra `closed_at`** |
 | `late_justified` | la tardanza está justificada ("Tarde · justificada") |
 | `extension_until` | hasta cuándo vale la extensión activa, si hay |
 | `autograder_status` | `succeeded`, `failed` (falló el worker, no el alumno), `leased`, `pending`, o vacío si la entrega no tiene autograder |

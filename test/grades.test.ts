@@ -307,7 +307,7 @@ describe('GET grades.csv', () => {
 
     const tarde = lines.find((line) => line.includes('"tarde"') && line.includes('"1A"'))!
     expect(tarde).toBe(
-      `"","tarde","","https://github.com/fiubaTA050-labs/repo-${f.repos['tarde:github']}","1A","2026-09-11T23:59:00-03:00","","2026-09-13T14:59:00-03:00","${'b'.repeat(40)}","1.63","false","","pending","","","","","false","false"`,
+      `"","tarde","","https://github.com/fiubaTA050-labs/repo-${f.repos['tarde:github']}","1A","2026-09-11T23:59:00-03:00","","2026-09-13T14:59:00-03:00","${'b'.repeat(40)}","1.625","false","","pending","","","","","false","false"`,
     )
 
     // No submission: the student is still a row, with the entrega columns empty

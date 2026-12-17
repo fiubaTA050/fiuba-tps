@@ -155,8 +155,7 @@ export function groupGradeStudents(
   ]
 }
 
-/** A hundredth of a day, the precision of `days_late` */
-const HUNDREDTH_OF_DAY_MS = 24 * 60 * 60 * 10
+const DAY_MS = 24 * 60 * 60 * 1000
 
 /**
  * The grades export, long format: one row per student × entrega, so a
@@ -250,14 +249,14 @@ function num(value: number | null | undefined): string {
 }
 
 /**
- * Rounded **up** to the hundredth, 0 when on time or with no deadline. Up, not
- * to the nearest: the cátedra counts whole days with a ceiling, and rounding
- * to the nearest would read 7 minutes late as 0 — on time in the spreadsheet,
- * "Tarde" on the site — and 2 days and 7 minutes as 2. Integer milliseconds
- * over an integer, so an exact number of days stays exact.
+ * Unrounded: how to round is part of the cátedra's lateness policy, which
+ * lives in the spreadsheet (ROUNDUP), so this only measures. 0 when on time or
+ * with no deadline. Ten decimals rather than `String(days)`, which writes a
+ * few milliseconds late as `1.1574074074074074e-8`: ten keep one millisecond
+ * (1.16e-8 days) above zero, and the trailing zeros go so 2 days reads `2`.
  */
 function daysLate(submittedAt: Date, deadlineAt: Date | null): string {
   if (!deadlineAt) return '0'
   const lateMs = Math.max(0, submittedAt.getTime() - deadlineAt.getTime())
-  return String(Math.ceil(lateMs / HUNDREDTH_OF_DAY_MS) / 100)
+  return (lateMs / DAY_MS).toFixed(10).replace(/\.?0+$/, '')
 }

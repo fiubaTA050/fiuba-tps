@@ -216,17 +216,16 @@ describe('gradesCsv', () => {
     const MINUTE = 60_000
     const DAY = 24 * 60 * MINUTE
 
-    it('rounds up, so a submission the site calls Tarde is never 0', () => {
-      expect(daysLateFor(after(MINUTE))).toBe('0.01')
-      expect(daysLateFor(after(1000))).toBe('0.01')
+    it('is above 0 for any submission the site calls Tarde, however small', () => {
+      expect(daysLateFor(after(MINUTE))).toBe('0.0006944444')
+      expect(daysLateFor(after(1000))).toBe('0.0000115741')
+      // `String(days)` would write this one as 1.1574074074074074e-8
+      expect(daysLateFor(after(1))).toBe('0.0000000116')
     })
 
-    it('keeps an exact number of days exact', () => {
+    it('leaves rounding to the spreadsheet: exact days stay exact, the rest unrounded', () => {
       expect(daysLateFor(after(2 * DAY))).toBe('2')
-    })
-
-    it('reads 2 days and 7 minutes as more than 2, so a ceiling charges 3', () => {
-      expect(daysLateFor(after(2 * DAY + 7 * MINUTE))).toBe('2.01')
+      expect(daysLateFor(after(2 * DAY + 7 * MINUTE))).toBe('2.0048611111')
     })
 
     it('is 0 on time', () => {
