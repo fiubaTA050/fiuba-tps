@@ -171,4 +171,67 @@ describe('gradesCsv', () => {
     )
     expect(csv.split('\n')[1]).toBe(`"100001","ana","",""${',""'.repeat(15)}`)
   })
+
+  describe('days_late', () => {
+    const deadline = new Date('2026-09-11T23:59:00-03:00')
+
+    function daysLateFor(submittedAt: Date): string {
+      const csv = gradesCsv(
+        [{ identifier: '100001', githubLogin: 'ana', groupName: '', repoId: 1 }],
+        new Map(),
+        [
+          {
+            id: 1,
+            title: '2A',
+            deadlineAt: deadline,
+            closedAt: null,
+            resultsPublishedAt: null,
+            autograded: false,
+            exemptUntil: new Map(),
+            byRepoId: new Map([
+              [
+                1,
+                {
+                  sha: 'a'.repeat(40),
+                  submittedAt,
+                  late: submittedAt > deadline,
+                  lateJustified: false,
+                  autograderStatus: null,
+                  score: null,
+                  maxScore: null,
+                  testsPassed: null,
+                  testsTotal: null,
+                  hasFeedback: false,
+                },
+              ],
+            ]),
+          },
+        ],
+      )
+      // days_late is the 10th column
+      return csv.split('\n')[1].split('","')[9]
+    }
+
+    const after = (ms: number) => new Date(deadline.getTime() + ms)
+    const MINUTE = 60_000
+    const DAY = 24 * 60 * MINUTE
+
+    it('rounds up, so a submission the site calls Tarde is never 0', () => {
+      expect(daysLateFor(after(MINUTE))).toBe('0.01')
+      expect(daysLateFor(after(1000))).toBe('0.01')
+    })
+
+    it('keeps an exact number of days exact', () => {
+      expect(daysLateFor(after(2 * DAY))).toBe('2')
+    })
+
+    it('reads 2 days and 7 minutes as more than 2, so a ceiling charges 3', () => {
+      expect(daysLateFor(after(2 * DAY + 7 * MINUTE))).toBe('2.01')
+    })
+
+    it('is 0 on time', () => {
+      expect(daysLateFor(deadline)).toBe('0')
+      expect(daysLateFor(after(-DAY))).toBe('0')
+    })
+  })
 })
