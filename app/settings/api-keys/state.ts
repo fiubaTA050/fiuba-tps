@@ -1,5 +1,3 @@
-import { AVAILABLE_SCOPES } from '@/lib/data/api-key-scopes'
-
 /**
  * The shape both of this screen's `useActionState` forms carry.
  *
@@ -18,7 +16,11 @@ import { AVAILABLE_SCOPES } from '@/lib/data/api-key-scopes'
  */
 export type ApiKeyActionState = { error: string | null; label: string; scopes: string[] }
 
-export const EMPTY_STATE: ApiKeyActionState = { error: null, label: '', scopes: [...AVAILABLE_SCOPES] }
+/**
+ * Nothing checked: with more than one scope, a key gets only what the teacher
+ * picked — the worker's key has no business reading every grade.
+ */
+export const EMPTY_STATE: ApiKeyActionState = { error: null, label: '', scopes: [] }
 
 /**
  * The raw key exists in plain text for exactly one request: the one right

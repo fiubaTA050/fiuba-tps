@@ -5,7 +5,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { and, desc, eq } from 'drizzle-orm'
 import type { Session } from 'next-auth'
 
-import { apiKeys } from '@/db/schema'
+import { apiKeys, users } from '@/db/schema'
 import { AVAILABLE_SCOPES, type ApiKeyScope } from '@/lib/data/api-key-scopes'
 import { db } from '@/lib/db'
 
@@ -104,4 +104,26 @@ export async function authenticateApiKey(
   if (!row || !row.scopes.includes(scope)) return { success: false }
 
   return { success: true, userId: row.userId, apiKeyId: row.id }
+}
+
+/**
+ * The session an API key acts with, for the readers in lib/data/ that take
+ * one. Its user is the key's owner. It carries no GitHub token — nothing
+ * reached through a key may call GitHub as the user — and no `via`, so
+ * `findClassroomRole` never grants it a teaching assistant's role: a key
+ * reads what its owner teaches, and nothing a TA reads (AGENTS.md).
+ */
+export async function sessionForApiKey(userId: number): Promise<Session | null> {
+  const [user] = await db
+    .select({ id: users.id, uid: users.uid, githubLogin: users.githubLogin })
+    .from(users)
+    .where(eq(users.id, userId))
+
+  if (!user?.githubLogin) return null
+
+  return {
+    accessToken: '',
+    expires: new Date(Date.now() + 60_000).toISOString(),
+    user: { id: String(user.id), uid: user.uid, githubLogin: user.githubLogin },
+  }
 }
