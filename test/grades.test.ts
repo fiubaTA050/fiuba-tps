@@ -19,6 +19,7 @@ import {
   submissionExemptions,
   submissionFeedbacks,
   submissions,
+  teachingAssistants,
   users,
 } from '@/db/schema'
 
@@ -445,6 +446,11 @@ describe('GET /api/classrooms/:slug/assignments', () => {
     expect((await get(await apiKey(Number(otro.user.id), ['grades']))).status).toBe(404)
   })
 
+  it('answers 401 in JSON, not a redirect, to a script with no header', async () => {
+    await fixture()
+    expect((await get()).status).toBe(401)
+  })
+
   it('refuses a key without the grades scope', async () => {
     const f = await fixture()
     expect((await get(await apiKey(Number(f.profe.user.id), ['grading']))).status).toBe(401)
@@ -540,5 +546,26 @@ describe('GET /api/classrooms', () => {
     const response = await get()
     expect(response.status).toBe(200)
     expect((await response.json()).classrooms).toHaveLength(1)
+  })
+  it("does not list a teaching assistant's classroom, even through the browser", async () => {
+    const f = await fixture()
+    const ayudante = await user('ayudante')
+    await db.insert(teachingAssistants).values({
+      organizationId: f.classroomId,
+      userId: Number(ayudante.user.id),
+      createdByUserId: Number(f.profe.user.id),
+    })
+    browserSession = ayudante
+
+    const response = await get()
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ classrooms: [] })
+  })
+
+  it('answers 401 in JSON, not a redirect, to a script with no header', async () => {
+    await fixture()
+    const response = await get()
+    expect(response.status).toBe(401)
+    expect((await response.json()).error).toContain('Authorization')
   })
 })

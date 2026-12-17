@@ -18,10 +18,14 @@ import { isUsableSession } from '@/lib/session'
 /**
  * Who is asking: a browser with its session cookie, or a script with
  * `Authorization: Bearer <key>` and the `grades` scope. Either way the readers
- * behind it are teacher-only. A Response when neither is usable.
+ * behind it are teacher-only. A Response when neither is usable: a 401 on the
+ * JSON routes under /api/, which only a script reads, and a redirect to the
+ * landing on `grades.csv`, which a browser opens — a script that forgot its
+ * header must not get the landing's HTML to parse.
  */
 async function requestSession(
   request: Request,
+  { json }: { json: boolean },
 ): Promise<{ session: Session; viaKey: boolean } | Response> {
   const viaKey = request.headers.has('authorization')
 
@@ -35,8 +39,12 @@ async function requestSession(
   }
 
   if (!isUsableSession(session)) {
-    return viaKey
-      ? NextResponse.json({ error: 'API key inválida.' }, { status: 401 })
+    if (viaKey) return NextResponse.json({ error: 'API key inválida.' }, { status: 401 })
+    return json
+      ? NextResponse.json(
+          { error: 'Falta autenticación: mandá Authorization: Bearer <key> con el scope grades.' },
+          { status: 401 },
+        )
       : NextResponse.redirect(new URL('/', request.url))
   }
 
@@ -57,7 +65,7 @@ export async function gradesExport(
   assignmentSlug: string,
   kind: AssignmentKind,
 ): Promise<Response> {
-  const caller = await requestSession(request)
+  const caller = await requestSession(request, { json: false })
   if (caller instanceof Response) return caller
   const { session, viaKey } = caller
 
@@ -108,7 +116,7 @@ export async function gradesExport(
  * grades. Same callers and dates as the CSV (ISO 8601 at −03:00).
  */
 export async function courseAssignmentsExport(request: Request, slug: string): Promise<Response> {
-  const caller = await requestSession(request)
+  const caller = await requestSession(request, { json: true })
   if (caller instanceof Response) return caller
 
   const course = await listCourseAssignments(caller.session, slug)
@@ -150,7 +158,7 @@ export async function courseAssignmentsExport(request: Request, slug: string): P
  * Same callers as the rest of this module.
  */
 export async function teachingClassroomsExport(request: Request): Promise<Response> {
-  const caller = await requestSession(request)
+  const caller = await requestSession(request, { json: true })
   if (caller instanceof Response) return caller
 
   const classrooms = await listTeachingClassrooms(caller.session)

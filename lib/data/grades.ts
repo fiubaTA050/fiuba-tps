@@ -10,12 +10,12 @@ import {
   groupAssignments,
   groupings,
   organizations,
-  organizationsUsers,
   lateSubmissionJustifications,
   submissionExemptions,
   submissions,
 } from '@/db/schema'
 import { KIND, activeExemption, findTeachingAssignment, type AssignmentKind } from '@/lib/data/assignment-kind'
+import { taughtBy } from '@/lib/data/organizations'
 import { isLate, submissionsWithFeedback } from '@/lib/data/submissions'
 import { db } from '@/lib/db'
 
@@ -295,14 +295,7 @@ export async function listCourseAssignments(
       archivedAt: organizations.archivedAt,
     })
     .from(organizations)
-    .innerJoin(organizationsUsers, eq(organizationsUsers.organizationId, organizations.id))
-    .where(
-      and(
-        eq(organizations.slug, classroomSlug),
-        eq(organizationsUsers.userId, Number(session.user.id)),
-        isNull(organizations.deletedAt),
-      ),
-    )
+    .where(and(eq(organizations.slug, classroomSlug), taughtBy(session)))
   if (!classroom) return null
 
   const [individual, group] = await Promise.all([
@@ -414,13 +407,7 @@ export async function listTeachingClassrooms(session: Session): Promise<Teaching
       createdAt: organizations.createdAt,
     })
     .from(organizations)
-    .innerJoin(organizationsUsers, eq(organizationsUsers.organizationId, organizations.id))
-    .where(
-      and(
-        eq(organizationsUsers.userId, Number(session.user.id)),
-        isNull(organizations.deletedAt),
-      ),
-    )
+    .where(taughtBy(session))
     .orderBy(desc(organizations.createdAt), desc(organizations.id))
 
   return rows.map(({ archivedAt, ...row }) => ({ ...row, archived: archivedAt !== null }))
