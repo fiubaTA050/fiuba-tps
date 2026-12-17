@@ -473,7 +473,7 @@ entero.
 
 | columna | qué es |
 |---|---|
-| `roster_identifier`, `github_username`, `group_name`, `student_repository_url` | el alumno, su equipo (vacío si es individual) y el repo por el que entrega |
+| `roster_identifier`, `github_username`, `group_name`, `student_repository_url` | el alumno, su equipo (vacío si es individual) y el repo por el que entrega. `roster_identifier` es la línea del roster **tal cual la cargó la cátedra**, no solo el padrón: en 2026b, `padrón<TAB o espacio>NOMBRE`. El roster no guarda el padrón aparte, así que el export no lo separa: quien lo necesite toma los dígitos iniciales |
 | `checkpoint` | el título de la entrega, vacío en la entrega sin nombre |
 | `deadline_at`, `closed_at` | la deadline, y el cierre a mano del docente |
 | `submitted_at`, `sha` | la entrega vigente: la última confirmada |
@@ -491,9 +491,14 @@ Lo baja el profesor desde el navegador, o un script con
 `Authorization: Bearer <key>` y una API key con el scope `grades`. La key lee
 lo que enseña su dueño y nada más: no tiene token de GitHub ni rol de ayudante.
 Una key a la que le falta el scope recibe un 401, y una cuyo dueño no da clases
-en ese classroom recibe un 404.
+en ese classroom recibe un 404. Un pedido sin header ni sesión recibe un 401 en las rutas
+bajo `/api/`, y una redirección a la portada en `grades.csv`, que se abre
+desde el navegador.
 
-El índice para un script es `GET /api/classrooms/<slug>/assignments`, con los
+Un script arranca por `GET /api/classrooms`, que lista los classrooms donde
+el dueño de la key es profesor (`slug`, `title`, `archived`, `created_at`, del
+más nuevo al más viejo; sin los borrados) con la URL del listado de TPs de cada
+uno. Ese listado, `GET /api/classrooms/<slug>/assignments`, tiene los
 mismos dos accesos. Devuelve un JSON con todos los TPs vivos del classroom, de
 los dos tipos y en orden de creación. De cada TP trae `kind` (`individual` o
 `group`), `slug`, `title`, `active`, `grouping` y `max_members` (en los

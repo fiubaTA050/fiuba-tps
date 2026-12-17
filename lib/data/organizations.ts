@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, count, desc, eq, exists, inArray, isNull, or, sql } from 'drizzle-orm'
+import { type SQL, and, count, desc, eq, exists, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { Session } from 'next-auth'
 import { cache } from 'react'
 
@@ -401,6 +401,30 @@ export type TeachingClassroom = {
 }
 
 /**
+ * The teacher gate, as a condition over `organizations`: a classroom the
+ * session teaches (`organizations_users`) and that is not deleted. For the
+ * readers that select from `organizations` without joining anything else —
+ * `findTeachingClassroom` and the grades export's listings — so the rule
+ * lives in one place.
+ */
+export function taughtBy(session: Session): SQL {
+  return and(
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(organizationsUsers)
+        .where(
+          and(
+            eq(organizationsUsers.organizationId, organizations.id),
+            eq(organizationsUsers.userId, Number(session.user.id)),
+          ),
+        ),
+    ),
+    isNull(organizations.deletedAt),
+  )!
+}
+
+/**
  * The same authorization boundary as `findClassroom`, without the round trip to
  * GitHub. Port of Orgs::Controller#ensure_current_organization_visible_to_current_user.
  *
@@ -420,14 +444,7 @@ export async function findTeachingClassroom(
       archivedAt: organizations.archivedAt,
     })
     .from(organizations)
-    .innerJoin(organizationsUsers, eq(organizationsUsers.organizationId, organizations.id))
-    .where(
-      and(
-        eq(organizations.slug, slug),
-        eq(organizationsUsers.userId, Number(session.user.id)),
-        isNull(organizations.deletedAt),
-      ),
-    )
+    .where(and(eq(organizations.slug, slug), taughtBy(session)))
 
   return row ?? null
 }
