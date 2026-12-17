@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { studentsCsv, teamsCsv, toCsv } from '@/lib/csv'
+import { gradesCsv, groupGradeStudents, studentsCsv, teamsCsv, toCsv } from '@/lib/csv'
 
 describe('toCsv', () => {
   it('quotes every field and doubles the quotes inside one', () => {
@@ -101,5 +101,74 @@ describe('studentsCsv', () => {
       '"104002","","",""',
       '"","sinpadron","",""',
     ])
+  })
+})
+
+describe('gradesCsv', () => {
+  it('gives every member the team entrega, and a student on no team none', () => {
+    const students = groupGradeStudents({
+      teams: [
+        {
+          id: 1,
+          title: 'Distreet boys',
+          slug: 'distreet-boys',
+          members: [
+            { userId: 10, githubLogin: 'lazcanoluca', githubAvatarUrl: null },
+            { userId: 11, githubLogin: 'sinpadron', githubAvatarUrl: null },
+          ],
+          status: 'completed',
+          repoId: 500,
+        },
+        // A team with nobody in it has nobody to grade
+        { id: 2, title: 'Vacío', slug: 'vacio', members: [], status: 'unaccepted', repoId: null },
+      ],
+      studentsNotOnTeam: [{ identifier: '100003', githubLogin: null }],
+      identifiers: new Map([[10, '100001']]),
+    })
+
+    const csv = gradesCsv(students, new Map(), [
+      {
+        id: 1,
+        title: null,
+        deadlineAt: null,
+        closedAt: new Date('2026-10-30T03:00:00Z'),
+        resultsPublishedAt: new Date('2026-11-01T00:00:00Z'),
+        autograded: true,
+        exemptUntil: new Map(),
+        byRepoId: new Map([
+          [
+            500,
+            {
+              sha: 'f'.repeat(40),
+              submittedAt: new Date('2026-10-29T12:00:00Z'),
+              late: false,
+              lateJustified: false,
+              autograderStatus: 'succeeded' as const,
+              score: 10,
+              maxScore: 10,
+              testsPassed: 4,
+              testsTotal: 4,
+              hasFeedback: false,
+            },
+          ],
+        ]),
+      },
+    ])
+
+    const team = `"","","2026-10-30T00:00:00-03:00","2026-10-29T09:00:00-03:00","${'f'.repeat(40)}","0","false","","succeeded","10","10","4","4","true","false"`
+    expect(csv.split('\n').slice(1, -1)).toEqual([
+      `"100001","lazcanoluca","Distreet boys","",${team}`,
+      `"","sinpadron","Distreet boys","",${team}`,
+      '"100003","","","","","","2026-10-30T00:00:00-03:00","","","","","","","","","","","true",""',
+    ])
+  })
+
+  it('writes one row per student when the assignment has no entregas', () => {
+    const csv = gradesCsv(
+      [{ identifier: '100001', githubLogin: 'ana', groupName: '', repoId: null }],
+      new Map(),
+      [],
+    )
+    expect(csv.split('\n')[1]).toBe(`"100001","ana","",""${',""'.repeat(15)}`)
   })
 })

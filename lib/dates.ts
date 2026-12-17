@@ -57,3 +57,12 @@ export function formatArgentina(date: Date): string {
     timeZone: ARGENTINA_TIME_ZONE,
   }).format(date)
 }
+
+/**
+ * `2026-09-11T23:59:00-03:00`: ISO 8601 with the cátedra's offset, for
+ * exports a spreadsheet reads. The same instant as `toISOString()`, written
+ * the way a teacher reads it. Exact for the same reason the field helpers are.
+ */
+export function toArgentinaIso(date: Date): string {
+  return `${new Date(date.getTime() - OFFSET_MS).toISOString().slice(0, 19)}${ARGENTINA_OFFSET}`
+}

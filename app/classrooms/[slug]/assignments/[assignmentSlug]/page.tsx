@@ -160,6 +160,7 @@ export default async function AssignmentPage(
           starterCode={starterCode}
           editHref={`/classrooms/${classroom.slug}/assignments/${assignment.slug}/edit`}
           downloadHref={`/classrooms/${classroom.slug}/assignments/${assignment.slug}/csv`}
+          gradesHref={`/classrooms/${classroom.slug}/assignments/${assignment.slug}/grades.csv`}
           teacher={classroom.role === 'teacher'}
           invitationUrl={inviteUrl}
           invitationsEnabled={invitationsEnabled}

@@ -457,3 +457,51 @@ acepta links: un permalink a `blob/<sha>/archivo#L88-L102` se puede clickear.
   `docs/teaching-assistants.md`.
 - Se puede escribir con la entrega abierta o cerrada y con el trabajo práctico
   Inactive. Solo un classroom archivado lo rechaza.
+
+## Export de notas
+
+`/classrooms/<slug>/assignments/<a>/grades.csv` y
+`/classrooms/<slug>/group-assignments/<a>/grades.csv`, con el botón
+"Descargar notas" en el dashboard. Sirven para armar la planilla de la cátedra;
+el sistema no calcula ninguna nota final.
+
+Formato largo: **una fila por alumno × entrega**. En un TP grupal cada
+integrante repite la entrega de su equipo, y un alumno sin equipo sale sin
+entrega. Un alumno sin entrega también es una fila, con esas columnas vacías, y
+un TP sin entregas da una fila por alumno: el archivo es siempre el roster
+entero.
+
+| columna | qué es |
+|---|---|
+| `roster_identifier`, `github_username`, `group_name`, `student_repository_url` | el alumno, su equipo (vacío si es individual) y el repo por el que entrega |
+| `checkpoint` | el título de la entrega, vacío en la entrega sin nombre |
+| `deadline_at`, `closed_at` | la deadline, y el cierre a mano del docente |
+| `submitted_at`, `sha` | la entrega vigente: la última confirmada |
+| `days_late` | `submitted_at − deadline_at` en días, con dos decimales; 0 si llegó a término o no hay deadline. **Se mide contra la deadline, nunca contra `closed_at`** |
+| `late_justified` | la tardanza está justificada ("Tarde · justificada") |
+| `extension_until` | hasta cuándo vale la extensión activa, si hay |
+| `autograder_status` | `succeeded`, `failed` (falló el worker, no el alumno), `leased`, `pending`, o vacío si la entrega no tiene autograder |
+| `score`, `max_score`, `tests_passed`, `tests_total` | de la corrida `succeeded`; `max_score` es la suma de los `max_score` de los tests |
+| `results_published`, `has_feedback` | si se publicaron los resultados de la entrega, y si la entrega tiene devolución escrita |
+
+Las fechas van en ISO 8601 con `-03:00`, los números con punto decimal y los
+booleanos como `true`/`false`.
+
+Lo baja el profesor desde el navegador, o un script con
+`Authorization: Bearer <key>` y una API key con el scope `grades`. La key lee
+lo que enseña su dueño y nada más: no tiene token de GitHub ni rol de ayudante.
+Una key a la que le falta el scope recibe un 401, y una cuyo dueño no da clases
+en ese classroom recibe un 404.
+
+El índice para un script es `GET /api/classrooms/<slug>/assignments`, con los
+mismos dos accesos. Devuelve un JSON con todos los TPs vivos del classroom, de
+los dos tipos y en orden de creación. De cada TP trae `kind` (`individual` o
+`group`), `slug`, `title`, `active`, `grouping` y `max_members` (en los
+grupales), la URL de su `grades.csv` y sus entregas: `title`, `deadline_at`,
+`closed_at`, `autograder_id` y `results_published_at`.
+
+La política de tardanza de la cátedra (los días gratis por alumno o por
+grupo, el 50% y el umbral de abandono) **se calcula en la planilla, no
+acá**. El export da los datos que la política necesita: `days_late` por
+entrega, `late_justified`, el padrón como clave entre TPs y el equipo como
+clave del pozo grupal.

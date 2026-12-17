@@ -812,7 +812,7 @@ async function findTeacherSubmission(
   return row ?? null
 }
 
-function isLate(submittedAt: Date, deadlineAt: Date | null): boolean {
+export function isLate(submittedAt: Date, deadlineAt: Date | null): boolean {
   return deadlineAt !== null && submittedAt.getTime() > deadlineAt.getTime()
 }
 
@@ -1060,7 +1060,7 @@ export async function approveSubmissionFeedback(
  * Of these submissions, the ones whose devolución is there now — not removed —
  * and the ones whose latest version is a TA's waiting for approval.
  */
-async function submissionsWithFeedback(
+export async function submissionsWithFeedback(
   submissionIds: number[],
 ): Promise<{ present: Set<number>; pending: Set<number> }> {
   if (submissionIds.length === 0) return { present: new Set(), pending: new Set() }

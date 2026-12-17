@@ -35,6 +35,7 @@ export function AssignmentHeader({
   invitationsEnabled,
   disabledReason,
   downloadHref,
+  gradesHref,
   teacher,
 }: {
   title: string
@@ -51,6 +52,8 @@ export function AssignmentHeader({
   disabledReason: string | null
   /** The CSV export, when the assignment has one */
   downloadHref?: string
+  /** The grades export (`grades.csv`): entregas and automated grading per student */
+  gradesHref?: string
   /**
    * False for a teaching assistant: no link to hand out, no export, no
    * editing. Required, with no default: a screen that forgot it would show a
@@ -122,6 +125,17 @@ export function AssignmentHeader({
               >
                 <DownloadIcon className="mr-1" />
                 Descargar {group ? 'equipos' : 'alumnos'}
+              </a>
+            )}
+
+            {gradesHref && (
+              <a
+                href={gradesHref}
+                className="btn btn-sm mr-2 d-inline-flex flex-items-center"
+                role="button"
+              >
+                <DownloadIcon className="mr-1" />
+                Descargar notas
               </a>
             )}
 
