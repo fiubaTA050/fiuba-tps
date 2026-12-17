@@ -24,6 +24,7 @@ import {
 } from '@/db/schema'
 
 import { createTestDatabase } from './helpers/db'
+import { checkedRoute } from './helpers/openapi'
 
 /**
  * The grades export (`grades.csv`): the data layer that reads it and the
@@ -60,10 +61,21 @@ vi.mock('@/lib/github/repositories', async (importOriginal) => ({
 }))
 
 const { listAssignmentGrades } = await import('@/lib/data/grades')
-const { GET: classroomsRoute } = await import('@/app/api/classrooms/route')
-const { GET: assignmentsRoute } = await import('@/app/api/classrooms/[slug]/assignments/route')
-const { GET: gradesRoute } = await import(
-  '@/app/classrooms/[slug]/assignments/[assignmentSlug]/grades.csv/route'
+// Every response these tests get is also checked against docs/openapi.json
+const classroomsRoute = checkedRoute(
+  '/api/classrooms',
+  'get',
+  (await import('@/app/api/classrooms/route')).GET,
+)
+const assignmentsRoute = checkedRoute(
+  '/api/classrooms/{slug}/assignments',
+  'get',
+  (await import('@/app/api/classrooms/[slug]/assignments/route')).GET,
+)
+const gradesRoute = checkedRoute(
+  '/classrooms/{slug}/assignments/{assignmentSlug}/grades.csv',
+  'get',
+  (await import('@/app/classrooms/[slug]/assignments/[assignmentSlug]/grades.csv/route')).GET,
 )
 
 let nextId = 1

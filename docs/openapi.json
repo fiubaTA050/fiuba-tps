@@ -1,0 +1,320 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "FIUBA Classroom — API para scripts",
+    "version": "1.0.0",
+    "description": "Las rutas que un script llama con una API key: el export de notas (scope `grades`) y el worker de corrección (scope `grading`). Las keys se crean en /settings/api-keys. Las rutas que solo usa el propio sitio no están acá. test/openapi.test.ts contrasta esta spec con las respuestas reales, así que si cambiás una ruta, cambiá esto también. El formato del CSV está explicado columna por columna en docs/entregas.md, sección \"Export de notas\"."
+  },
+  "servers": [{ "url": "https://fiuba-tps.vercel.app" }],
+  "security": [{ "apiKey": [] }],
+  "paths": {
+    "/api/classrooms": {
+      "get": {
+        "summary": "Classrooms donde el dueño de la key es profesor",
+        "description": "Scope `grades`, o la sesión del navegador. Del más nuevo al más viejo y sin los borrados. `created_at` es la fecha de carga en el sistema, no la del cuatrimestre: elegí el classroom por `title`. Un ayudante no ve classrooms.",
+        "x-scope": "grades",
+        "security": [{ "apiKey": [] }, { "browserSession": [] }],
+        "responses": {
+          "200": {
+            "description": "La lista, vacía si no es profesor de ninguno",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ClassroomList" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/classrooms/{slug}/assignments": {
+      "get": {
+        "summary": "TPs del classroom, de los dos tipos, con sus entregas",
+        "description": "Scope `grades`, o la sesión del navegador. En orden de creación. Cada TP trae la URL de su `grades.csv`.",
+        "x-scope": "grades",
+        "security": [{ "apiKey": [] }, { "browserSession": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Slug" }],
+        "responses": {
+          "200": {
+            "description": "El classroom y sus TPs",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CourseAssignments" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": {
+            "description": "El classroom no existe o el dueño de la key no es profesor ahí",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    },
+    "/classrooms/{slug}/assignments/{assignmentSlug}/grades.csv": {
+      "get": {
+        "summary": "Notas de un TP individual",
+        "description": "Scope `grades`, o la sesión del navegador. Una fila por alumno × entrega. Ver docs/entregas.md, \"Export de notas\".",
+        "x-scope": "grades",
+        "security": [{ "apiKey": [] }, { "browserSession": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Slug" }, { "$ref": "#/components/parameters/AssignmentSlug" }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/GradesCsv" },
+          "307": { "$ref": "#/components/responses/ToLanding" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/CsvNotFound" }
+        }
+      }
+    },
+    "/classrooms/{slug}/group-assignments/{assignmentSlug}/grades.csv": {
+      "get": {
+        "summary": "Notas de un TP grupal",
+        "description": "Scope `grades`, o la sesión del navegador. Como el individual: cada integrante repite la fila de su equipo, y los alumnos sin equipo salen sin entrega.",
+        "x-scope": "grades",
+        "security": [{ "apiKey": [] }, { "browserSession": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Slug" }, { "$ref": "#/components/parameters/AssignmentSlug" }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/GradesCsv" },
+          "307": { "$ref": "#/components/responses/ToLanding" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/CsvNotFound" }
+        }
+      }
+    },
+    "/api/grading/lease": {
+      "post": {
+        "summary": "Pedir una entrega para corregir",
+        "description": "Scope `grading`, solo key. Sin body: el servidor elige la entrega vigente más vieja de un checkpoint cerrado con autograder, de los classrooms donde el dueño de la key es profesor. El token es de solo lectura, sirve solo para ese repo y vence en una hora, igual que el lease.",
+        "x-scope": "grading",
+        "responses": {
+          "200": {
+            "description": "Un lease",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Lease" } } }
+          },
+          "204": { "description": "No hay nada para corregir ahora" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/grading/lease/{id}/result": {
+      "post": {
+        "summary": "Devolver el resultado de un lease",
+        "description": "Scope `grading`, solo key, y la misma key que tomó el lease. `failed` es una falla del worker, no del alumno: un alumno que no pasa los tests es `succeeded` con sus tests fallados.",
+        "x-scope": "grading",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "El `leaseId` del lease" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/GradingResult" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado guardado",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Success" } } }
+          },
+          "400": {
+            "description": "Id o body inválidos",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": {
+            "description": "El lease no existe o lo tomó otra key",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "409": {
+            "description": "El lease ya no está abierto: ya tiene resultado o venció",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "`Authorization: Bearer <key>`. Cada ruta pide su scope (`x-scope`); una key sin ese scope recibe 401."
+      },
+      "browserSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Secure-authjs.session-token",
+        "description": "La sesión de un profesor logueado en el sitio."
+      }
+    },
+    "parameters": {
+      "Slug": {
+        "name": "slug",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" },
+        "description": "El `slug` del classroom, de GET /api/classrooms"
+      },
+      "AssignmentSlug": {
+        "name": "assignmentSlug",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" },
+        "description": "El `slug` del TP, de GET /api/classrooms/{slug}/assignments"
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "Sin header ni sesión, o con una key inválida o sin el scope",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "ToLanding": {
+        "description": "Navegador sin sesión: redirige a la portada. Un pedido con header nunca recibe esto."
+      },
+      "CsvNotFound": {
+        "description": "El classroom o el TP no existen, o el dueño de la key no es profesor ahí",
+        "content": { "text/plain": { "schema": { "type": "string" } } }
+      },
+      "GradesCsv": {
+        "description": "UTF-8, todos los campos entre comillas. Fechas ISO 8601 con -03:00, números con punto decimal y booleanos `true`/`false`. Un campo que empieza con = + - @ tab o \\r lleva un ' adelante, para que la planilla no lo ejecute como fórmula.",
+        "content": {
+          "text/csv": {
+            "schema": { "type": "string" },
+            "x-columns": [
+              "roster_identifier",
+              "github_username",
+              "group_name",
+              "student_repository_url",
+              "checkpoint",
+              "deadline_at",
+              "closed_at",
+              "submitted_at",
+              "sha",
+              "days_late",
+              "late_justified",
+              "extension_until",
+              "autograder_status",
+              "score",
+              "max_score",
+              "tests_passed",
+              "tests_total",
+              "results_published",
+              "has_feedback"
+            ]
+          }
+        }
+      }
+    },
+    "schemas": {
+      "ArgentinaDateTime": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}-03:00$",
+        "description": "ISO 8601 con el offset de Argentina, por ejemplo 2026-09-11T23:59:00-03:00"
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "additionalProperties": false,
+        "properties": { "error": { "type": "string" } }
+      },
+      "Success": {
+        "type": "object",
+        "required": ["success"],
+        "additionalProperties": false,
+        "properties": { "success": { "const": true } }
+      },
+      "ClassroomList": {
+        "type": "object",
+        "required": ["classrooms"],
+        "additionalProperties": false,
+        "properties": {
+          "classrooms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["slug", "title", "archived", "created_at", "assignments"],
+              "additionalProperties": false,
+              "properties": {
+                "slug": { "type": "string" },
+                "title": { "type": "string" },
+                "archived": { "type": "boolean" },
+                "created_at": { "$ref": "#/components/schemas/ArgentinaDateTime" },
+                "assignments": { "type": "string", "description": "URL absoluta de GET /api/classrooms/{slug}/assignments" }
+              }
+            }
+          }
+        }
+      },
+      "CourseAssignments": {
+        "type": "object",
+        "required": ["classroom", "assignments"],
+        "additionalProperties": false,
+        "properties": {
+          "classroom": {
+            "type": "object",
+            "required": ["slug", "title", "archived"],
+            "additionalProperties": false,
+            "properties": {
+              "slug": { "type": "string" },
+              "title": { "type": "string" },
+              "archived": { "type": "boolean" }
+            }
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["kind", "slug", "title", "active", "created_at", "grouping", "max_members", "grades_csv", "checkpoints"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": { "enum": ["individual", "group"] },
+                "slug": { "type": "string" },
+                "title": { "type": "string" },
+                "active": { "type": "boolean", "description": "Acepta invitaciones y entregas: el Activo/Inactivo del dashboard" },
+                "created_at": { "$ref": "#/components/schemas/ArgentinaDateTime" },
+                "grouping": { "type": ["string", "null"], "description": "Solo en los grupales: el agrupamiento de equipos" },
+                "max_members": { "type": ["integer", "null"], "description": "Solo en los grupales; null es sin tope" },
+                "grades_csv": { "type": "string", "description": "URL absoluta del grades.csv de este TP" },
+                "checkpoints": {
+                  "type": "array",
+                  "description": "Las entregas, en el orden del dashboard. Vacío si el TP no tiene entregas abiertas.",
+                  "items": {
+                    "type": "object",
+                    "required": ["title", "deadline_at", "closed_at", "autograder_id", "results_published_at"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "title": { "type": ["string", "null"], "description": "\"2A\"; null en la entrega única sin nombre" },
+                      "deadline_at": { "oneOf": [{ "$ref": "#/components/schemas/ArgentinaDateTime" }, { "type": "null" }] },
+                      "closed_at": { "oneOf": [{ "$ref": "#/components/schemas/ArgentinaDateTime" }, { "type": "null" }] },
+                      "autograder_id": { "type": ["string", "null"] },
+                      "results_published_at": { "oneOf": [{ "$ref": "#/components/schemas/ArgentinaDateTime" }, { "type": "null" }] }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Lease": {
+        "type": "object",
+        "required": ["leaseId", "repo", "sha", "autograderId", "token", "expiresAt"],
+        "additionalProperties": false,
+        "properties": {
+          "leaseId": { "type": "integer" },
+          "repo": {
+            "type": "object",
+            "required": ["owner", "name"],
+            "additionalProperties": false,
+            "properties": { "owner": { "type": "string" }, "name": { "type": "string" } }
+          },
+          "sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+          "autograderId": { "type": "string", "description": "El id del TP en el autograder, por ejemplo tp1" },
+          "token": { "type": "string", "description": "Token de GitHub de solo lectura, para clonar este repo nada más" },
+          "expiresAt": { "type": "string", "format": "date-time", "description": "En UTC. Pasada esta hora el resultado recibe 409" }
+        }
+      },
+      "GradingResult": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "status": { "enum": ["succeeded", "failed"] },
+          "score": { "type": ["number", "null"] },
+          "output": { "type": ["string", "null"] },
+          "tests": {
+            "description": "El arreglo `tests` de results.json (formato Gradescope), guardado tal cual: { name, score, max_score, status, output, visibility }"
+          }
+        }
+      }
+    }
+  }
+}

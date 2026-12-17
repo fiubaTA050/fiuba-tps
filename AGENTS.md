@@ -326,6 +326,12 @@ reference code without mental translation. The confusing one:
   own table instead of a role column on `organizations_users`. A reader a TA
   may reach takes `{ allowAssistant: true }` and narrows to their rows with
   `lib/data/staff.ts`; one that does not take it stays teacher-only.
+- **Every route a script reaches with an API key is in `docs/openapi.json`.**
+  The route tests wrap their handlers in `checkedRoute`
+  (`test/helpers/openapi.ts`), so a response whose status, schema or CSV
+  columns drift from the spec fails its own test, and `test/openapi.test.ts`
+  fails when a route that authenticates a key is missing from it. Change the
+  spec in the same commit as the route.
 - **Importing an export of the live GitHub Classroom follows
   `docs/importar-el-export-de-github-classroom.md`**. The export is a dump of
   the public Classroom API, so what it cannot answer — the App installation,
